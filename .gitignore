@@ -6,6 +6,12 @@ __pycache__/
 .env
 .env.*
 !.env.example
+/credentials/
+.aws/
+*.pem
+*.key
+*.p12
+*.pfx
 node_modules/
 frontend/dist/
 data/
@@ -18,4 +24,14 @@ tmp*/
 *.tsbuildinfo
 pytest-of-*/
 pytest-cache-files-*/
+
+# Model releases are deployed as artifacts, not committed with application code.
+StorageS3/models/
+StorageS3/active.json
+StorageS3/.active-*.json
+Models/**/model.safetensors
+Models/**/model-*.safetensors
+# Local training checkpoints include generated configs and tokenizers.
+/Models/ukrainian-comparison/ukr_roberta/
+/Models/ukrainian-comparison/xlm_roberta/
 
