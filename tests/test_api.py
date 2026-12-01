@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi.testclient import TestClient
 import pytest
@@ -15,8 +15,8 @@ def client(tmp_path):
 
 
 def entry(**overrides):
-    return {"title": "A quiet moment", "content": "I felt pleased after a walk today.",
-            "entry_date": date.today().isoformat(), "mood": 4, "topic": "stress", **overrides}
+    return {"title": "Маленька радість після прогулянки", "content": "Сьогодні після роботи я прогулявся парком. Мені стало спокійніше, я відчув радість і вдячність за розмову з другом. Хочу частіше залишати час для таких простих речей.",
+            "entry_date": date.today().isoformat(), "topic": "stress", **overrides}
 
 
 def test_entry_lifecycle_and_summary(client):
@@ -24,27 +24,44 @@ def test_entry_lifecycle_and_summary(client):
     assert response.status_code == 201
     saved = response.json()
     assert saved["analysis"]["status"] == "unavailable"
-    assert saved["recommendations"][0]["id"] == "who-stress"
-    assert "chosen reading topic" in saved["recommendations"][0]["reason"]
+    assert saved["recommendations"] == []  # Legacy editorial resources are English-only.
     assert client.get("/api/entries").json()["total"] == 1
     summary = client.get("/api/summary").json()
-    assert summary["days"][0]["mood"] == 4
+    assert summary["days"][0]["mood"] is None
     assert summary["emotions"] == []  # A self-report must not become a model prediction.
-    updated = client.put(f"/api/entries/{saved['id']}", json=entry(content="A different thought.", mood=2, topic=None))
+    updated = client.put(f"/api/entries/{saved['id']}", json=entry(content="Завтра важлива зустріч, і я хвилююся. Постійно думаю, що щось забуду, хоча вже підготувався. Хочу трохи відпочити й зосередитися на одному завданні.", topic=None))
     assert updated.status_code == 200
     assert updated.json()["recommendations"] == []
-    assert client.get("/api/summary").json()["days"][0]["mood"] == 2
+    assert client.get("/api/moods").json() == {"items": []}
     assert client.delete(f"/api/entries/{saved['id']}").status_code == 204
     assert client.get(f"/api/entries/{saved['id']}").status_code == 404
     assert client.get("/api/summary").json()["entries"] == 0
 
 
-@pytest.mark.parametrize("changes", [{"content": "  "}, {"content": "x" * 10001}, {"mood": 6},
-                                     {"topic": "diagnosis"}, {"entry_date": "not-a-date"},
-                                     {"content": "Сьогодні я дуже радію новинам."}])
+@pytest.mark.parametrize("changes", [{"content": "  "},
+                                     {"topic": "diagnosis"}, {"entry_date": "not-a-date"}])
 def test_invalid_input_is_not_saved(client, changes):
     assert client.post("/api/entries", json=entry(**changes)).status_code == 422
     assert client.get("/api/entries").json()["total"] == 0
+
+
+def test_ukrainian_text_is_accepted_without_mood(client):
+    saved = client.post("/api/entries", json=entry(content="Сьогодні я дуже радію новинам."))
+    assert saved.status_code == 201
+    assert "mood" not in saved.json()
+    assert client.get("/api/summary").json()["days"][0]["check_ins"] == 0
+
+
+def test_long_entry_reaches_model_and_storage_in_full(client):
+    text = "Сьогодні я багато писала. " * 410 + "Наприкінці я відчула радість."
+    calls = []
+    def capture(content):
+        calls.append(content)
+        return {"status": "uncertain", "markers": []}
+    client.app.state.model.predict = capture
+    response = client.post("/api/entries", json=entry(content=text))
+    assert len(text) > 10000 and response.status_code == 201
+    assert response.json()["content"] == text and calls == [text]
 
 
 def test_local_origin_and_literal_search(client):
@@ -53,6 +70,7 @@ def test_local_origin_and_literal_search(client):
     client.post("/api/entries", json=entry(title="100% effort"))
     client.post("/api/entries", json=entry(title="Another entry"))
     assert client.get("/api/entries", params={"q": "%"}).json()["total"] == 1
+    assert client.get("/api/entries", params={"q": "СЬОГОДНІ"}).json()["total"] == 2
     assert client.get("/api/entries").headers["cache-control"] == "no-store"
 
 
@@ -70,22 +88,28 @@ def test_storage_survives_app_recreation(tmp_path):
 
 def test_account_isolation_and_logout(client):
     saved = client.post("/api/entries", json=entry()).json()
+    mood = client.put("/api/moods/today", json={"mood": 4, "utc_offset_minutes": 0}).json()
     old_cookie = client.cookies.get("still_session")
     assert client.post("/api/auth/logout").status_code == 204
     assert client.get("/api/entries").status_code == 401
     assert client.get("/api/summary").status_code == 401
+    assert client.get("/api/moods").status_code == 401
+    assert client.put("/api/moods/today", json={"mood": 1, "utc_offset_minutes": 0}).status_code == 401
     client.cookies.set("still_session", old_cookie)
     assert client.get("/api/auth/me").status_code == 401
     client.cookies.clear()
     assert client.post("/api/auth/register", json={"username": "second", "password": "another-password"}).status_code == 201
     assert client.get("/api/entries").json()["total"] == 0
     assert client.get("/api/summary").json()["entries"] == 0
+    assert client.get("/api/moods").json() == {"items": []}
+    assert client.put("/api/moods/today", json={"mood": 1, "utc_offset_minutes": 0}).status_code == 200
     for method in ("get", "put", "delete"):
         kwargs = {"json": entry()} if method == "put" else {}
         assert getattr(client, method)(f"/api/entries/{saved['id']}", **kwargs).status_code == 404
     client.post("/api/auth/logout")
     assert client.post("/api/auth/login", json={"username": "WRITER", "password": "test-password-123"}).status_code == 200
     assert client.get("/api/entries").json()["total"] == 1
+    assert client.get("/api/moods").json() == {"items": [mood]}
 
 
 def test_credentials_csrf_and_demo_separation(client):
@@ -103,17 +127,31 @@ def test_credentials_csrf_and_demo_separation(client):
     assert saved["analysis"]["status"] == "unavailable"
 
 
-def test_pagination_and_daily_mood_average(client):
-    for mood in (1, 5, None):
-        assert client.post("/api/entries", json=entry(mood=mood)).status_code == 201
+def test_entry_pagination(client):
+    for _ in range(3):
+        assert client.post("/api/entries", json=entry()).status_code == 201
     first = client.get("/api/entries?limit=2").json()
     second = client.get("/api/entries?limit=2&offset=2").json()
     assert first["total"] == second["total"] == 3
     assert len(first["items"]) == 2 and len(second["items"]) == 1
     assert not ({x["id"] for x in first["items"]} & {x["id"] for x in second["items"]})
+
+
+def test_daily_mood_updates_independently_of_entries(client):
+    day = datetime.now(timezone.utc).date().isoformat()
+    for mood in (1, 5):
+        response = client.put("/api/moods/today", json={"mood": mood, "utc_offset_minutes": 0})
+        assert response.status_code == 200
+        assert response.json() == {"date": day, "mood": mood}
+    assert client.put("/api/moods/today", json={"mood": 6, "utc_offset_minutes": 0}).status_code == 422
+    assert client.get("/api/moods").json() == {"items": [{"date": day, "mood": 5}]}
+    assert client.get("/api/entries").json()["total"] == 0
+
+    saved = client.post("/api/entries", json=entry(entry_date=day)).json()
+    assert client.delete(f"/api/entries/{saved['id']}").status_code == 204
     summary = client.get("/api/summary").json()
-    assert summary["days"][0]["mood"] == 3
-    assert summary["days"][0]["check_ins"] == 2
+    assert summary["entries"] == summary["writing_days"] == 0
+    assert summary["days"] == [{"date": day, "mood": 5, "check_ins": 1}]
 
 
 def test_session_expiry_and_password_storage(client, tmp_path):
@@ -156,7 +194,7 @@ def test_legacy_claim_is_explicit_and_does_not_reassign_owned_entries(client, tm
     saved = client.post("/api/entries", json=entry()).json()
     path = tmp_path / "journal.sqlite3"
     with sqlite3.connect(path) as conn:
-        conn.execute("UPDATE entries SET user_id=NULL WHERE id=?", (saved["id"],))
+        conn.execute("UPDATE entries SET user_id=NULL, mood=3 WHERE id=?", (saved["id"],))
     other = client.post("/api/entries", json=entry(title="Already owned")).json()
     client.post("/api/auth/register", json={"username": "new_owner", "password": "test-password-123"})
     args = ["claim_legacy", "--database", str(path), "--username", "new_owner"]
@@ -167,6 +205,30 @@ def test_legacy_claim_is_explicit_and_does_not_reassign_owned_entries(client, tm
     main()
     assert client.get(f"/api/entries/{saved['id']}").status_code == 200
     assert client.get(f"/api/entries/{other['id']}").status_code == 404
+    assert client.get("/api/moods").json() == {"items": [{"date": saved["entry_date"], "mood": 3}]}
+
+
+def test_migration_preserves_latest_mood_without_recopying_edited_entries(tmp_path):
+    import sqlite3
+    from backend.database import Database
+
+    path = tmp_path / "legacy.sqlite3"
+    Database(path)
+    with sqlite3.connect(path) as conn:
+        conn.execute("DROP TABLE daily_moods")
+        conn.executemany("""INSERT INTO entries
+            (id, user_id, title, content, entry_date, mood, analysis, created_at, updated_at)
+            VALUES (?, 'writer', '', 'original text', '2026-10-01', ?, '{}', '2026-10-01', ?)""",
+            [("first", 2, "2026-10-01"), ("latest", 4, "2026-10-02")])
+    Database(path)
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT date, mood FROM daily_moods").fetchall() == [("2026-10-01", 4)]
+        conn.execute("UPDATE entries SET entry_date='2026-10-02' WHERE id='latest'")
+        conn.execute("UPDATE daily_moods SET mood=5")
+    Database(path)
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT date, mood FROM daily_moods").fetchall() == [("2026-10-01", 5)]
+        assert conn.execute("SELECT COUNT(*) FROM entries").fetchone()[0] == 2
 
 
 def test_session_cookie_flags(tmp_path, monkeypatch):

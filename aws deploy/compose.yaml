@@ -1,0 +1,49 @@
+name: still-journal
+services:
+  journal:
+    image: ${WEB_IMAGE:?}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      FORWARDED_ALLOW_IPS: "172.29.32.2"
+      STILL_DATABASE: /app/data/journal.sqlite3
+      STILL_LITERATURE_DATABASE: /catalog/literature.sqlite3
+      STILL_INFERENCE_URL: http://model:8001
+      STILL_ALLOWED_HOSTS: ${ALLOWED_HOSTS:?}
+      STILL_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?}
+      STILL_SECURE_COOKIES: "${SECURE_COOKIES:?}"
+    volumes:
+      - /opt/still/data:/app/data
+      - ./literature.sqlite3:/catalog/literature.sqlite3:ro
+    networks: [default, edge]
+  model:
+    image: ${MODEL_IMAGE:?}
+    restart: unless-stopped
+    environment:
+      STILL_MODEL_VERSION: ${MODEL_VERSION:?}
+      STILL_MODEL_STORAGE: /models
+    volumes:
+      - ${MODEL_DIR:?}:/models:ro
+  proxy:
+    profiles: ["public"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      edge:
+        ipv4_address: 172.29.32.2
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.29.32.0/28
+volumes:
+  caddy-data:
+  caddy-config:

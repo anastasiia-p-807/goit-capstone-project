@@ -1,5 +1,3 @@
-"""Small, editorial reading catalog; no generated titles or clinical matching."""
-
 import json
 from pathlib import Path
 
@@ -18,6 +16,9 @@ def recommend(topic: str | None, emotions: list[dict]) -> list[dict]:
             "annoyance": "stress", "sadness": "self-compassion",
             "disappointment": "self-compassion", "remorse": "self-compassion",
             "embarrassment": "self-compassion",
+            "anxiety": "worry", "stress_overload": "stress", "irritability": "stress",
+            "sleep_disturbance": "sleep", "situational_sadness": "self-compassion",
+            "loneliness": "self-compassion", "low_motivation": "self-compassion",
         }
         for emotion in emotions:
             if emotion["label"] in mapping:
