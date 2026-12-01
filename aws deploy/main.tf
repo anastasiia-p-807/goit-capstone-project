@@ -25,11 +25,17 @@ variable "instance_type" {
 variable "domain" {
   type        = string
   default     = ""
-  description = "Public hostname you control. Empty uses a private Session Manager tunnel."
+  description = "Public hostname you control. Takes precedence over public_ip_https."
   validation {
     condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", var.domain))
     error_message = "Use a lowercase DNS hostname without a scheme or port."
   }
+}
+
+variable "public_ip_https" {
+  type        = bool
+  default     = false
+  description = "Enable public HTTPS directly on the instance's Elastic IP."
 }
 
 provider "aws" {
@@ -100,7 +106,7 @@ resource "aws_ecr_repository" "app" {
 resource "aws_iam_role" "host" {
   name_prefix = "still-journal-"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "ec2.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
@@ -139,7 +145,7 @@ resource "aws_security_group" "host" {
     cidr_blocks = ["0.0.0.0/0"]
   }
   dynamic "ingress" {
-    for_each = var.domain == "" ? [] : [80, 443]
+    for_each = local.public_enabled ? [80, 443] : []
     content {
       from_port   = ingress.value
       to_port     = ingress.value
@@ -176,22 +182,30 @@ resource "aws_instance" "host" {
 }
 
 resource "aws_eip" "public" {
-  count    = var.domain == "" ? 0 : 1
+  count    = local.public_enabled ? 1 : 0
   domain   = "vpc"
   instance = aws_instance.host.id
 }
 
 locals {
+  public_enabled = var.domain != "" || var.public_ip_https
+  public_ip      = one(aws_eip.public[*].public_ip)
+  public_host    = var.domain != "" ? var.domain : (var.public_ip_https ? local.public_ip : "")
+
   deployment = {
     region      = var.region
     instance_id = aws_instance.host.id
     bucket      = aws_s3_bucket.store.id
     repository  = aws_ecr_repository.app.repository_url
-    domain      = var.domain
-    public_ip   = try(aws_eip.public[0].public_ip, null)
+    domain      = local.public_host
+    public_ip   = local.public_ip
   }
 }
 
 output "deployment" {
   value = local.deployment
+}
+
+output "public_url" {
+  value = local.public_enabled ? "https://${local.public_host}" : null
 }

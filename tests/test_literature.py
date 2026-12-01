@@ -161,7 +161,8 @@ def test_latest_edit_and_review_withdrawal(client, catalog):
 def test_language_preferences_and_filtering(client, catalog):
     review(catalog)
     saved = save(client)
-    assert client.get('/api/preferences').json() == {'ui_language': 'en', 'reading_language': 'uk'}
+    defaults = {'ui_language': 'en', 'reading_language': 'uk', 'training_consent': None}
+    assert client.get('/api/preferences').json() == defaults
     ukrainian = client.get('/api/reading').json()['items']
     assert ukrainian and all(item['language'] == 'uk' for item in ukrainian)
     assert client.put('/api/preferences', json={'ui_language': 'uk'}).status_code == 200
@@ -174,10 +175,10 @@ def test_language_preferences_and_filtering(client, catalog):
     client.post('/api/auth/logout')
     assert client.get('/api/preferences').status_code == 401
     client.post('/api/auth/register', json={'username': 'different_reader', 'password': 'test-password-123'})
-    assert client.get('/api/preferences').json() == {'ui_language': 'en', 'reading_language': 'uk'}
+    assert client.get('/api/preferences').json() == defaults
     client.post('/api/auth/logout')
     client.post('/api/auth/login', json={'username': 'reader', 'password': 'test-password-123'})
-    assert client.get('/api/preferences').json() == {'ui_language': 'uk', 'reading_language': 'uk'}
+    assert client.get('/api/preferences').json() == {**defaults, 'ui_language': 'uk'}
 
 
 def test_reading_language_has_no_silent_fallback(client, catalog):
@@ -194,7 +195,7 @@ def test_existing_english_preferences_migrate(tmp_path):
         conn.execute("INSERT INTO user_preferences VALUES ('existing','en','en')")
     create_app(path, tmp_path / 'missing-model')
     with sqlite3.connect(path) as conn:
-        assert conn.execute("SELECT ui_language,reading_language FROM user_preferences WHERE user_id='existing'").fetchone() == ('en','uk')
+        assert conn.execute("SELECT ui_language,reading_language,training_consent FROM user_preferences WHERE user_id='existing'").fetchone() == ('en','uk',None)
 
 
 def test_library_shows_ukrainian_books_without_recommendation_review(client, catalog):

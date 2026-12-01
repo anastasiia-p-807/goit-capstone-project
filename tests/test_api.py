@@ -14,6 +14,24 @@ def client(tmp_path):
         yield value
 
 
+def test_training_consent_is_explicit_reversible_and_private(client):
+    endpoint = '/api/preferences'
+    assert client.get(endpoint).json()['training_consent'] is None
+    assert client.put(endpoint, json={'training_consent': 'yes'}).status_code == 422
+    for choice in (False, True):
+        assert client.put(endpoint, json={'training_consent': choice}).json()['training_consent'] is choice
+    assert client.put(endpoint, json={'ui_language': 'uk'}).json()['training_consent'] is True
+    client.post('/api/auth/logout')
+    assert client.put(endpoint, json={'training_consent': True}).status_code == 401
+    client.post('/api/auth/register', json={'username': 'other', 'password': 'other-password'})
+    assert client.get(endpoint).json()['training_consent'] is None
+    client.post('/api/auth/logout')
+    client.post('/api/auth/login', json={'username': 'writer', 'password': 'test-password-123'})
+    assert client.get(endpoint).json()['training_consent'] is True
+    assert client.put(endpoint, json={'training_consent': False}).json()['ui_language'] == 'uk'
+    assert client.get(endpoint).json()['training_consent'] is False
+
+
 def entry(**overrides):
     return {"title": "Маленька радість після прогулянки", "content": "Сьогодні після роботи я прогулявся парком. Мені стало спокійніше, я відчув радість і вдячність за розмову з другом. Хочу частіше залишати час для таких простих речей.",
             "entry_date": date.today().isoformat(), "topic": "stress", **overrides}

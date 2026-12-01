@@ -36,7 +36,7 @@ locals {
     fileset(local.app_dir, "backend/*.py"),
     fileset(local.app_dir, "frontend/src/**"),
     fileset(local.app_dir, "aws deploy/*.sh"),
-    ["aws deploy/release.py", "aws deploy/compose.yaml", "aws deploy/Caddyfile"]
+    ["aws deploy/release.py", "aws deploy/compose.yaml", "aws deploy/Caddyfile", "aws deploy/Caddyfile.ip"]
   )
 }
 

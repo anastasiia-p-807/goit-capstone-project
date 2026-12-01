@@ -41,6 +41,36 @@
   .app-header .account { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .language-switch, .language-switch-thumb { transition: none; } }
+
+.account-menu { position: relative; }
+.account-trigger { padding: 8px; border-radius: 8px; min-height: 36px; }
+.account-trigger:hover, .account-trigger[aria-expanded="true"], .account-action:hover { background: #edf2e8; }
+.account-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.consent-dot { display: inline-block; flex: 0 0 auto; width: 7px; height: 7px; background: #4099db; border-radius: 50%; }
+.account-dropdown {
+  position: absolute; z-index: 10; top: calc(100% + 6px); right: 0;
+  width: min(280px, 90vw); padding: 8px; border: 1px solid #dce3d6;
+  background: #fff; border-radius: 12px; box-shadow: 0 8px 26px #304c321a;
+}
+.account-dropdown .language-controls { flex-direction: column; align-items: stretch; gap: 12px; padding: 10px 8px 14px; }
+.account-dropdown .language-setting { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.account-action { width: 100%; padding: 10px 8px; justify-content: flex-start; font-size: 13px; text-align: left; border-radius: 6px; }
+.consent-mark { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; margin-left: auto; }
+.consent-mark .granted { color: #398050; }
+.consent-mark .declined { color: #767d78; }
+.account-action.sign-out { border-top: 1px solid #e3e8df; border-radius: 0 0 6px 6px; margin-top: 4px; }
+.consent-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(440px, 90vw);
+  border: 1px solid #dce3d6; border-radius: 14px; padding: 32px 26px 24px;
+  background: #fbfcf8; color: #283c35; box-shadow: 0 16px 52px #20332326;
+}
+.consent-dialog::backdrop { background: #23332d66; }
+.consent-dialog h2 { font-size: 24px; letter-spacing: -.5px; padding-right: 22px; }
+.consent-dialog p { font-size: 14px; }
+.dialog-close { position: absolute; top: 4px; right: 4px; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.consent-actions button { flex: 1; }
+.consent-actions button:hover, .consent-actions button[aria-pressed="true"] { background: #eaf0e4; border-color: #9bae93; }
 .library-search { max-width: 440px; margin-bottom: 18px; }
 .library-book { overflow-wrap: anywhere; }
 .library-book .resource-top { margin-bottom: 20px; }

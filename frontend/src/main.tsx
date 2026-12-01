@@ -1,9 +1,10 @@
 import { t as tr, useLocale, locale, setLocale, type Preferences } from './interfaceLanguage';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, Feather, ChartNoAxesColumnIncreasing, Library, FlaskConical, Plus, Search, ArrowUpRight, LogOut, Trash2, ChevronLeft, ChevronRight, Check, Leaf } from 'lucide-react';
+import { BookOpen, Feather, ChartNoAxesColumnIncreasing, Library, FlaskConical, Plus, Search, ArrowUpRight, Trash2, ChevronLeft, ChevronRight, Check, Leaf } from 'lucide-react';
 import './style.css';
 import { ReadingPanel } from './Reading';
+import { AccountMenu } from './AccountMenu';
 import { api } from './api';
 import { localDate, MoodCalendar } from './MoodCalendar';
 
@@ -363,7 +364,7 @@ function App() {
   useEffect(() => {
     const controller = new AbortController();
     setPreferencesReady(false);
-    if (!user) { setLocale({ reading_language: 'uk' }); return; }
+    if (!user) { setLocale({ reading_language: 'uk', training_consent: null }); return; }
     api<Preferences>('/preferences', { signal: controller.signal }).then(prefs => {
       if (!controller.signal.aborted) { setLocale(prefs); setPreferencesReady(true); }
     }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
@@ -377,15 +378,18 @@ function App() {
     catch { setError(tr('Language settings could not be saved.')); }
     finally { setPreferencesBusy(false); }
   }
-  const nav = [{ id: 'journal', label: tr("Journal"), icon: Feather }, { id: 'insights', label: tr("Insights for You"), icon: ChartNoAxesColumnIncreasing }, { id: 'library', label: tr("Reading room"), icon: Library }, { id: 'demo', label: tr("ML examples"), icon: FlaskConical }] as const;
-  return <div className="app"><header className="app-header"><a className="brand" href={pagePaths.journal}><span className="brand-mark"><Feather size={25} strokeWidth={1.5} /></span>still<span className="brand-dot">.</span></a><button className="menu-toggle secondary" aria-label={tr('Menu')} aria-expanded={menuOpen} aria-controls="main-menu" onClick={() => setMenuOpen(!menuOpen)}>☰ {tr('Menu')}</button><div id="main-menu" className={'main-menu ' + (menuOpen ? 'is-open' : '')} onKeyDown={e => { if (e.key === 'Escape') { setMenuOpen(false); document.querySelector<HTMLButtonElement>('.menu-toggle')?.focus(); } }}>
-      {user && <nav aria-label={tr('Main navigation')}>{nav.map(n => <a key={n.id} href={pagePaths[n.id]} aria-current={page === n.id ? 'page' : undefined}><n.icon size={17} />{n.label}</a>)}</nav>}
-      <div className="language-controls">
+  const languageControls = <div className="language-controls">
         <div className="language-setting"><span id="interface-language-label">{tr('Interface language')}</span>
           <div className="language-switch-row"><span lang="en">EN</span><button type="button" className="language-switch" role="switch" aria-labelledby="interface-language-label" aria-checked={preferences.ui_language === 'uk'} disabled={preferencesBusy || (!!user && !preferencesReady)} onClick={changeInterfaceLanguage}><span className="language-switch-thumb" /></button><span lang="uk">UK</span></div>
         </div>
         <div className="language-setting"><span>{tr('User language')}</span><span className="fixed-language" lang="uk">Українська</span></div>
-      </div></div><div className="account">{user ? <><span className="username">{user.username}</span><button className="icon-button" aria-label={tr("Sign out")} disabled={loggingOut} onClick={logout}><LogOut size={18} /></button></> : page === 'demo' && <button className="secondary" onClick={() => window.location.assign(pagePaths.journal)}>{tr("Back to sign in")}</button>}</div></header>
+      </div>;
+  const nav = [{ id: 'journal', label: tr("Journal"), icon: Feather }, { id: 'insights', label: tr("Insights for You"), icon: ChartNoAxesColumnIncreasing }, { id: 'library', label: tr("Reading room"), icon: Library }, { id: 'demo', label: tr("ML examples"), icon: FlaskConical }] as const;
+  return <div className="app"><header className="app-header"><a className="brand" href={pagePaths.journal}><span className="brand-mark"><Feather size={25} strokeWidth={1.5} /></span>still<span className="brand-dot">.</span></a><button className="menu-toggle secondary" aria-label={tr('Menu')} aria-expanded={menuOpen} aria-controls="main-menu" onClick={() => setMenuOpen(!menuOpen)}>☰ {tr('Menu')}</button><div id="main-menu" className={'main-menu ' + (menuOpen ? 'is-open' : '')} onKeyDown={e => { if (e.key === 'Escape') { setMenuOpen(false); document.querySelector<HTMLButtonElement>('.menu-toggle')?.focus(); } }}>
+      {user ? <nav aria-label={tr('Main navigation')}>{nav.map(n => <a key={n.id} href={pagePaths[n.id]} aria-current={page === n.id ? 'page' : undefined}><n.icon size={17} />{n.label}</a>)}</nav> : languageControls}
+    </div><div className="account">{user ? <AccountMenu key={user.id} username={user.username} consent={preferences.training_consent}
+      settingsAvailable={preferencesReady} languageBusy={preferencesBusy} loggingOut={loggingOut} onLogout={logout}>{languageControls}</AccountMenu>
+      : page === 'demo' && <button className="secondary" onClick={() => window.location.assign(pagePaths.journal)}>{tr("Back to sign in")}</button>}</div></header>
     <main className={'main ' + (!user && page !== 'demo' ? 'auth-main' : '')}>
       {error && <ErrorBox message={error} retry={!ready ? () => setRevision(n => n + 1) : undefined} />}
       {!ready ? !error && <p role="status">{tr("Opening your space…")}</p>

@@ -29,10 +29,14 @@ chmod 644 literature.sqlite3
 hosts=localhost,127.0.0.1
 origins=http://localhost:8000,http://127.0.0.1:8000
 secure=0
+proxy_config=Caddyfile
 if [[ -n "$DOMAIN" ]]; then
   hosts="$hosts,$DOMAIN"
   origins="https://$DOMAIN"
   secure=1
+  if [[ "$DOMAIN" =~ ^[0-9.]+$ ]]; then
+    proxy_config=Caddyfile.ip
+  fi
 fi
 cat release.env > .env
 cat >> .env <<EOF
@@ -40,6 +44,7 @@ MODEL_DIR=$model_dir
 ALLOWED_HOSTS=$hosts
 ALLOWED_ORIGINS=$origins
 SECURE_COOKIES=$secure
+PROXY_CONFIG=$proxy_config
 COMPOSE_PROFILES=$(if [[ -n "$DOMAIN" ]]; then echo public; fi)
 EOF
 docker compose pull
@@ -89,7 +94,7 @@ rollback() {
 if ! docker compose up -d --remove-orphans; then rollback; exit 1; fi
 for attempt in {1..90}; do
   if curl -fsS --max-time 4 http://127.0.0.1:8000/api/ready >/dev/null &&
-     { [[ -z "$DOMAIN" ]] || curl -fsS --max-time 4 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/ready" >/dev/null; }; then
+     { [[ -z "$DOMAIN" ]] || curl -fsS --max-time 4 --connect-to "$DOMAIN:443:127.0.0.1:443" "https://$DOMAIN/api/ready" >/dev/null; }; then
     "$base/backup.sh"
     ln -sfn "$release" "$base/current.next"
     mv -Tf "$base/current.next" "$base/current"

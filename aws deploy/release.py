@@ -111,11 +111,12 @@ def main():
         (temp / "release.env").write_text("".join(f"{key}={value}\n" for key, value in env.items()),
                                           encoding="ascii", newline="\n")
         bundle = temp / "app.tar.gz"
+        deployment_files = ("compose.yaml", "Caddyfile", "Caddyfile.ip", "activate.sh", "backup.sh")
         with tarfile.open(bundle, "w:gz") as archive:
-            for name in ("compose.yaml", "Caddyfile", "activate.sh", "backup.sh"):
+            for name in deployment_files:
                 # Windows checkouts can use CRLF. Linux scripts and Compose receive LF.
                 (temp / name).write_bytes((HERE / name).read_bytes().replace(b"\r\n", b"\n"))
-            for name in ("compose.yaml", "Caddyfile", "activate.sh", "backup.sh", "release.env", "literature.sqlite3"):
+            for name in (*deployment_files, "release.env", "literature.sqlite3"):
                 archive.add(temp / name, arcname=name)
         bundle_uri = f"s3://{bucket}/releases/{release}/app.tar.gz"
         aws("s3", "cp", "--only-show-errors", str(bundle), bundle_uri)
