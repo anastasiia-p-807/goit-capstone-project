@@ -95,7 +95,7 @@ def main():
 
         prefix = f"models/{model.digest}"
         existing = aws("s3api", "list-objects-v2", "--bucket", bucket, "--prefix", prefix + "/manifest.json",
-                       "--query", "KeyCount", "--output", "text", capture=True)
+                       "--no-paginate", "--max-keys", "1", "--query", "KeyCount", "--output", "text", capture=True)
         if existing == "0":
             dest = f"s3://{bucket}/{prefix}"
             aws("s3", "cp", "--only-show-errors", "--recursive", str(model.checkpoint), dest + "/checkpoint/")

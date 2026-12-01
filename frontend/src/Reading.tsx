@@ -105,12 +105,21 @@ export function ReadingPanel({ compact = false, entryId, onBrowse, onLoadSettled
       await readingApi('/' + encodeURIComponent(item.unit_id) + '/state', { method: 'PUT',
         body: JSON.stringify({ state, reason }) });
       setMessage(state === 'saved' ? "Saved for later." : state === 'read' ? "Added to your reading history." : state === 'dismissed' ? "Suggestion hidden. This does not change your journal analysis." : "Removed from your list.");
-      setRevision(n => n + 1);
+      if (compact) {
+        setData(current => {
+          if (!current) return current;
+          const items = current.items.filter(card => card.unit_id !== item.unit_id);
+          return { ...current, items, status: items.length ? current.status : 'finished' };
+        });
+      } else {
+        setRevision(n => n + 1);
+      }
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const showingPreview = section === 'recommended' && preview;
+  const finished = compact && data?.status === 'finished';
   return <section className={compact ? 'reading-panel reading-inline' : 'reading-panel'} aria-label={tr("Reading suggestions")}>
-    {compact ? <div className="section-title"><BookOpen size={19} /><h3>{tr("Something you might find helpful")}</h3></div>
+    {compact ? !finished && <div className="section-title"><BookOpen size={19} /><h3>{tr("Something you might find helpful")}</h3></div>
       : <><div className="reading-heading"><h2>{tr("Reading suggestions")}</h2><p className="muted">{tr("A chapter to explore now, or something to keep for later.")}</p></div>
         <div className="filter-row" aria-label={tr("Reading lists")}>{(['recommended', 'saved', 'read'] as Section[]).map(value => <button key={value} disabled={busy} aria-pressed={section === value} className={section === value ? 'active' : ''} onClick={() => { setSection(value); setMessage(''); }}>{value === 'recommended' ? tr("Picked for you") : value === 'saved' ? tr("Saved") : tr("Read")}</button>)}</div>
         {section === 'recommended' && <div className="reading-controls">
@@ -121,14 +130,14 @@ export function ReadingPanel({ compact = false, entryId, onBrowse, onLoadSettled
           <label className="reading-preview-toggle"><input type="checkbox" checked={preview} disabled={busy} onChange={e => { setPreview(e.target.checked); setMessage(''); }} />{tr("Preview draft catalogue")}</label>
         </div>}
       </>}
-    <p className="small muted">{tr('Reading language')}: {tr(reading_language === 'uk' ? 'Ukrainian' : 'English')}</p>
+    {!finished && <p className="small muted">{tr('Reading language')}: {tr(reading_language === 'uk' ? 'Ukrainian' : 'English')}</p>}
     {showingPreview && <p className="demo-banner">{tr("Catalogue preview using a selected topic, not your journal. Chapter matches are provisional and have not passed content review.")}</p>}
     {message && <p className="success" role="status">{tr(message)}</p>}
-    {error && <div className="error" role="alert">{tr(error)}<button className="text-button" onClick={() => setRevision(n => n + 1)}>{tr("Try again")}</button></div>}
-    {loading ? <p className="muted" role="status">{tr("Finding something to read…")}</p> : data && <>
+    {error && <div className="error" role="alert">{tr(error)}{(!compact || !data) && <button className="text-button" onClick={() => setRevision(n => n + 1)}>{tr("Try again")}</button>}</div>}
+    {loading ? <p className="muted" role="status">{tr("Finding something to read…")}</p> : data && !finished && <>
       {data.basis && <p className="small muted">{tr("Based on your entry from ")}{dateLabel(data.basis.entry_date)}: {data.basis.title}</p>}
       {data.status === 'support' ? <div className="reading-support" role="status"><h3>{tr("You do not have to face this alone.")}</h3><p>{tr("If this reflects how you feel now, consider reaching out to someone you trust or a mental health professional. If you may act on thoughts of harming yourself or are in immediate danger, contact local emergency services now.")}</p><p>{tr("Reading suggestions are paused for this entry.")}</p></div>
-        : data.items.length ? <div className={compact ? 'reading-single' : 'reading-grid'}>{(compact ? data.items.slice(0, 1) : data.items).map(item => <ReadingCard key={item.unit_id} item={item} busy={busy || loading} onAction={act} />)}</div>
+        : data.items.length ? <div className="reading-grid">{data.items.map(item => <ReadingCard key={item.unit_id} item={item} busy={busy || loading} onAction={act} />)}</div>
         : <p className="reading-empty">{section === 'saved' ? tr("Save a material to find it here later.") : section === 'read' ? tr("Materials you mark as read will appear here.") : showingPreview ? tr("No preview materials match this topic, or they are already in your lists.") : tr(notices[data.status] || notices.empty)}</p>}
     </>}
     {compact && onBrowse && <button className="text-button" onClick={onBrowse}>{tr("Go to For you ")}<ArrowUpRight size={16} /></button>}

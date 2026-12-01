@@ -47,7 +47,8 @@ docker compose pull
 # Restore only onto a fresh host, before the first web process can open SQLite.
 db="$base/data/journal.sqlite3"
 if [[ ! -e "$db" ]]; then
-  copies=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix recovery/journal.sqlite3 --query KeyCount --output text)
+  copies=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix recovery/journal.sqlite3 \
+    --no-paginate --max-keys 1 --query KeyCount --output text)
   if [[ "$copies" != 0 ]]; then
     restore=$(mktemp "$base/data/.restore-XXXXXX")
     aws s3 cp --only-show-errors "s3://$BUCKET/recovery/journal.sqlite3" "$restore"

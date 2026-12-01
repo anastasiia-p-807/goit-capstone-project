@@ -215,7 +215,7 @@ function Journal({ onDirty }: { onDirty: (dirty: boolean) => void }) {
           </div>
           <label><span className="sr-only">{tr("Entry title")}</span><input className="title-input" placeholder={tr("Give today a title…")} maxLength={120} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></label>
           <label><span className="sr-only">{tr("Journal entry")}</span><textarea className="writing-area" required placeholder={tr("What's taking up space in your mind? Start wherever you are.")} value={draft.content} onChange={e => setDraft({ ...draft, content: e.target.value })} /></label>
-          <div className="writing-footer"><span>{tr("Text analysis was trained on Ukrainian entries · A title is optional")}</span><span>{draft.content.length.toLocaleString(locale())} {tr("characters")}</span></div>
+          <div className="writing-footer"><span>{draft.content.length.toLocaleString(locale())} {tr("characters")}</span></div>
           <div className="save-row"><span className="small muted">{dirty ? tr("Unsaved changes") : selected ? tr("Saved to your journal") : tr("A little honesty is enough.")}</span>
             <div>{selected && <button className="icon-button danger" type="button" aria-label={tr("Delete entry")} onClick={remove}><Trash2 size={18} /></button>}
               <button className="primary" disabled={!draft.content.trim()}>{busy ? tr("Saving…") : <><Check size={17} />{tr(" Save entry")}</>}</button>

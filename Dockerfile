@@ -2,7 +2,8 @@ FROM node:22-alpine AS frontend
 WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
-COPY frontend/ ./
+COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/src/ ./src/
 RUN npm run build
 
 FROM python:3.13-slim AS base
