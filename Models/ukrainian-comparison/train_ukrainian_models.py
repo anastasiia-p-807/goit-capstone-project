@@ -42,7 +42,7 @@ def load_and_split(directory, seed=42, test_size=0.2, validation_size=0.1):
     merged, seen_ids, seen_texts = [], set(), {}
     duplicates = 0
     total_records = 0
-    print(f"Джерело корпусу: {directory}; знайдено JSONL: {len(files)}", flush=True)
+    print(f"Джерело: {directory}; знайдено файли: {len(files)}", flush=True)
     for path in files:
         file_records, file_duplicates = 0, 0
         with path.open(encoding="utf-8-sig") as handle:
