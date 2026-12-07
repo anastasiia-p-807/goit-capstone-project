@@ -39,7 +39,7 @@ def main():
     parser.add_argument("--engine", choices=["podman", "docker"], default=os.getenv("STILL_BUILD_ENGINE", "podman"))
     parser.add_argument("--model-version", default=os.getenv("STILL_RELEASE_VERSION", "v1"))
     parser.add_argument("--catalog", type=Path, default=Path(os.getenv("STILL_RELEASE_CATALOG",
-                                                                       APP.parent / "data/literature.sqlite3")))
+                                                                       APP / "data/literature.sqlite3")))
     parser.add_argument("--seed-journal", type=Path, default=os.getenv("STILL_SEED_JOURNAL") or None,
                         help="First deploy only: upload a consistent copy of this existing journal.")
     args = parser.parse_args()

@@ -29,7 +29,7 @@ variable "model_version" {
 
 locals {
   app_dir = abspath("${path.module}/..")
-  catalog = "${local.app_dir}/../data/literature.sqlite3"
+  catalog = "${local.app_dir}/data/literature.sqlite3"
   app_files = setunion(
     ["Dockerfile", ".dockerignore", "requirements.txt", "requirements-inference.txt", "backend/resources.json",
      "frontend/package.json", "frontend/package-lock.json", "frontend/tsconfig.json", "frontend/vite.config.ts", "frontend/index.html"],

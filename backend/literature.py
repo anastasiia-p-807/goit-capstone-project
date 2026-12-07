@@ -10,10 +10,10 @@ from typing import Literal
 
 from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel
+from .create_literature_database import DEFAULT_DB as DEFAULT_CATALOG
 from .preferences import get_preferences
 
 logger = logging.getLogger(__name__)
-DEFAULT_CATALOG = Path(__file__).resolve().parents[2] / 'data/literature.sqlite3'
 CRISIS = {'passive_death_wish', 'suicidal_ideation'}
 
 

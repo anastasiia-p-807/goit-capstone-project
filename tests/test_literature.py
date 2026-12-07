@@ -1,27 +1,17 @@
-from pathlib import Path
 import sqlite3
-import sys
 
 from fastapi.testclient import TestClient
 import pytest
 
+from backend import seed_literature_database, seed_literature_database_uk
 from backend.main import create_app
-
-PROJECT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
 def catalog(tmp_path):
-    # Seed is kept in the two requested root files; no copied production fixtures.
-    sys.path.insert(0, str(PROJECT))
-    try:
-        import seed_literature_database as seed
-        path = tmp_path / 'literature.sqlite3'
-        seed.seed_database(path)
-        import seed_literature_database_uk as ukrainian
-        ukrainian.seed_database(path)
-    finally:
-        sys.path.remove(str(PROJECT))
+    path = tmp_path / 'literature.sqlite3'
+    seed_literature_database.seed_database(path)
+    seed_literature_database_uk.seed_database(path)
     return path
 
 

@@ -17,6 +17,9 @@ frontend/dist/
 data/
 artifacts/
 *.sqlite3*
+!/data/
+/data/*
+!/data/literature.sqlite3
 *.log
 tmp*/
 .local/
