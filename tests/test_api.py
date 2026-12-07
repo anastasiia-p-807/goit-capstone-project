@@ -130,18 +130,15 @@ def test_account_isolation_and_logout(client):
     assert client.get("/api/moods").json() == {"items": [mood]}
 
 
-def test_credentials_csrf_and_demo_separation(client):
+def test_credentials_csrf_and_analysis_integrity(client):
     assert client.post("/api/auth/register", json={"username": "WRITER", "password": "different-pass"}).status_code == 409
     assert client.post("/api/auth/login", json={"username": "writer", "password": "incorrect-password"}).status_code == 401
     assert client.post("/api/entries", json=entry(), headers={"X-Still-Client": ""}).status_code == 403
     assert client.get("/api/status", headers={"host": "attacker.example"}).status_code == 400
-    before = client.get("/api/summary").json()
-    demo = client.get("/api/demo").json()
-    assert len(demo["items"]) == 3
-    assert all(item["analysis"]["status"] == "demo" for item in demo["items"])
-    assert client.get("/api/summary").json() == before
+    assert client.get("/api/demo").status_code == 404
+    assert client.get("/demo").status_code == 404
     # Clients cannot inject fabricated analysis into stored records.
-    saved = client.post("/api/entries", json=entry(analysis=demo["items"][0]["analysis"])).json()
+    saved = client.post("/api/entries", json=entry(analysis={"status": "complete", "model_version": "client-supplied"})).json()
     assert saved["analysis"]["status"] == "unavailable"
 
 

@@ -1,7 +1,7 @@
 import { t as tr, useLocale, locale, setLocale, type Preferences } from './interfaceLanguage';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, Feather, ChartNoAxesColumnIncreasing, Library, FlaskConical, Plus, Search, ArrowUpRight, Trash2, ChevronLeft, ChevronRight, Check, Leaf } from 'lucide-react';
+import { BookOpen, Feather, ChartNoAxesColumnIncreasing, Library, Plus, Search, ArrowUpRight, Trash2, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import './style.css';
 import { ReadingPanel } from './Reading';
 import { AccountMenu } from './AccountMenu';
@@ -9,14 +9,12 @@ import { api } from './api';
 import { localDate, MoodCalendar } from './MoodCalendar';
 
 type User = { id: string; username: string };
-type Resource = { id: string; title: string; author: string; kind: string; description: string; topics: string[]; url: string; color: string; reason?: string };
-type Analysis = { status: string; markers?: { label: string; score: number }[]; emotions: { label: string; score: number }[]; model_version: string | null; truncated?: boolean; max_length?: number };
-type Entry = { id: string; title: string; content: string; entry_date: string; topic: string | null; analysis: Analysis; recommendations: Resource[] };
+type Entry = { id: string; title: string; content: string; entry_date: string; topic: string | null };
 type Draft = Pick<Entry, 'title' | 'content' | 'entry_date' | 'topic'>;
 type Summary = { entries: number; writing_days: number; markers: { label: string; count: number }[]; model_versions: Record<string, number>; days: { check_ins: number }[] };
 type Status = { model_ready: boolean; registration_open: boolean };
 type InsightSection = 'reading' | 'archive';
-const pagePaths = { journal: '/', insights: '/insights', library: '/library', demo: '/demo' } as const;
+const pagePaths = { journal: '/', insights: '/insights', library: '/library' } as const;
 const location = window.location;
 const page = (Object.keys(pagePaths) as (keyof typeof pagePaths)[])
   .find(key => pagePaths[key] === location.pathname) ?? 'journal';
@@ -32,27 +30,7 @@ const entryDraft = (item: Entry | null): Draft => item
 function ErrorBox({ message, retry }: { message: string; retry?: () => void }) {
   return <div className="error" role="alert">{tr(message)}{retry && <button className="text-button" onClick={retry}>{tr("Try again")}</button>}</div>;
 }
-function ResourceCard({ item }: { item: Resource }) {
-  return <article className={'resource-card ' + item.color}>
-    <div className="resource-top"><BookOpen size={25} /><span>{tr(item.kind)} · {tr("English")}</span></div>
-    <h3>{item.title}</h3><p className="author">{item.author}</p><p>{tr(item.description)}</p>
-    {item.reason && <p className="reason">{tr(item.reason)}</p>}
-    <a href={item.url} target="_blank" rel="noopener noreferrer">{tr("Open resource ")}<ArrowUpRight size={16} /><span className="sr-only">{tr(" (opens in a new tab)")}</span></a>
-  </article>;
-}
-function AnalysisView({ analysis, recommendations }: { analysis: Analysis; recommendations: Resource[] }) {
-  const markers = analysis.markers ?? analysis.emotions;
-  return <section className="reflection"><div className="section-title"><Leaf size={19} /><h3>{analysis.status === 'demo' ? tr("Example reflection") : tr("Your reflection")}</h3></div>
-    {analysis.status === 'demo' && <p className="demo-note">{tr("DEMO · Handwritten labels and scores, not model predictions.")}</p>}
-    {analysis.status === 'unavailable' && <p className="muted">{tr("Your words are saved. Text analysis is currently unavailable. Your mood history is saved separately.")}</p>}
-    {analysis.status === 'uncertain' && <p className="muted">{tr("No text marker reached the selection threshold. Your own interpretation comes first.")}</p>}
-    {markers.length > 0 && <><div className="emotion-tags">{markers.map(e => <span key={e.label}>{nice(e.label)} <b>{e.score.toFixed(2)}</b></span>)}</div><p className="small muted">{tr("Scores are model outputs from 0 to 1, not calibrated probabilities or a measure of how strongly you feel. Your mood check-in is not used in this analysis.")}</p></>}
-    {analysis.truncated && <p className="muted">{tr("This is a long entry. Only its beginning was analysed; the rest is saved in your journal.")}</p>}
-    {recommendations.length > 0 && <div className="recommended">{recommendations.map(r => <ResourceCard key={r.id} item={r} />)}</div>}
-  </section>;
-}
-
-function Auth({ onUser, registration, onDemo }: { onUser: (u: User) => void; registration: boolean; onDemo: () => void }) {
+function Auth({ onUser, registration }: { onUser: (u: User) => void; registration: boolean }) {
   const [register, setRegister] = useState(false);
   const [username, setUsername] = useState(''); const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -61,7 +39,7 @@ function Auth({ onUser, registration, onDemo }: { onUser: (u: User) => void; reg
     try { const result = await api<{ user: User }>('/auth/' + (register ? 'register' : 'login'), { method: 'POST', body: JSON.stringify({ username, password }) }); onUser(result.user); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  return <div className="welcome"><section className="welcome-story"><div className="eyebrow">{tr("A LITTLE SPACE FOR YOURSELF")}</div><h1>{tr("Slow down.")}<br />{tr("Let it out.")}<br /><em>{tr("Find your still.")}</em></h1><p>{tr("A quiet place to put your day into words, notice how you feel, and find something worth reading.")}</p><div className="welcome-illustration"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><Feather size={72} strokeWidth={1} /></div><button className="text-button" onClick={onDemo}>{tr("Explore an example reflection ")}<ArrowUpRight size={17} /></button></section>
+  return <div className="welcome"><section className="welcome-story"><div className="eyebrow">{tr("A LITTLE SPACE FOR YOURSELF")}</div><h1>{tr("Slow down.")}<br />{tr("Let it out.")}<br /><em>{tr("Find your still.")}</em></h1><p>{tr("A quiet place to put your day into words, notice how you feel, and find something worth reading.")}</p><div className="welcome-illustration"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><Feather size={72} strokeWidth={1} /></div></section>
     <section className="auth-card"><span className="eyebrow">{tr("YOUR JOURNAL, YOUR PACE")}</span><h2>{register ? tr("Make a little space.") : tr("Welcome back.")}</h2><p className="muted">{register ? tr("Create an account to start your own journal.") : tr("Sign in and pick up where you left off.")}</p>
       <form onSubmit={submit}><label>{tr("Username")}<input autoComplete="username" required minLength={3} maxLength={32} pattern="[a-zA-Z0-9_-]+" value={username} onChange={e => setUsername(e.target.value)} /></label><p className="field-hint">{tr("3–32 letters, numbers, underscores or hyphens.")}</p><label>{tr("Password")}<input type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={10} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label><p className="field-hint">{tr("At least 10 characters.")}</p>{error && <ErrorBox message={error} />}<button className="primary full" disabled={busy}>{busy ? tr("Please wait…") : register ? tr("Create account") : tr("Sign in")} <ArrowUpRight size={18} /></button></form>
       {registration && <p className="auth-switch">{register ? tr("Already have an account?") : tr("New to Still?")} <button className="text-button" disabled={busy} onClick={() => { setRegister(!register); setError(''); }}>{register ? tr("Sign in") : tr("Create an account")}</button></p>}
@@ -278,7 +256,7 @@ function Insights({ readingEntry, target, onOpenEntry }: {
         <div><span>{tr("Checking in")}</span><strong>{data.days.reduce((n, d) => n + d.check_ins, 0)}</strong><p>{tr("self-reported mood check-ins")}</p></div>
         <section className="panel marker-panel">
           <h2>{tr("Markers in your words")}</h2>
-          <p className="muted small">{tr("Number of saved entries with each text marker. Your mood ratings and demo examples are excluded.")}</p>
+          <p className="muted small">{tr("Number of saved entries with each text marker. Mood ratings are counted separately.")}</p>
           {Object.keys(data.model_versions).length > 1 && <p className="muted small">{tr("These results include different model versions. Older entries keep their original analysis.")}</p>}
           {data.markers.length === 0 ? <p className="muted small">{tr("No text markers yet. Your journal and mood tracking work without a connected model.")}</p>
             : <ul className="marker-counts">{data.markers.map(e => <li key={e.label}><span>{nice(e.label)}</span><b>{e.count}</b></li>)}</ul>}
@@ -316,14 +294,6 @@ function LibraryPage() {
         {book.url && /^https?:\/\//i.test(book.url) && <a href={book.url} target="_blank" rel="noopener noreferrer">{tr('Where to read')}<ArrowUpRight size={16} /><span className="sr-only">{tr('(opens in a new tab)')}</span></a>}
       </article>)}</div>}</>}
   </>;
-}
-
-function DemoPage() {
-  const [data, setData] = useState<{ items: Pick<Entry, 'id' | 'title' | 'content' | 'analysis' | 'recommendations'>[]; notice: string } | null>(null);
-  const [selected, setSelected] = useState(0); const [error, setError] = useState(''); const [revision, setRevision] = useState(0);
-  useEffect(() => { const c = new AbortController(); setError(''); api<NonNullable<typeof data>>('/demo', { signal: c.signal }).then(setData).catch(e => { if (!c.signal.aborted) setError(e.message); }); return () => c.abort(); }, [revision]);
-  const item = data?.items[selected];
-  return <><div className="page-heading"><div><div className="eyebrow">{tr("A PREVIEW OF EMOTION ANALYSIS")}</div><h1>{tr("See a reflection.")}</h1><p>{tr("Explore what an analysis could look like.")}</p></div><span className="demo-badge">{tr("DEMO EXAMPLES")}</span></div>{error ? <ErrorBox message={error} retry={() => setRevision(n => n + 1)} /> : !data ? <p role="status">{tr("Loading examples…")}</p> : <><div className="demo-banner"><FlaskConical size={22} /><p>{tr(data.notice)}</p></div><div className="filter-row">{data.items.map((e, i) => <button key={e.id} className={selected === i ? 'active' : ''} aria-pressed={selected === i} onClick={() => setSelected(i)}>{tr(e.title)}</button>)}</div>{item && <article className="demo-entry panel"><span className="eyebrow">{tr("FICTIONAL JOURNAL ENTRY")}</span><h2>{tr(item.title)}</h2><p className="demo-content">{tr(item.content)}</p><AnalysisView analysis={item.analysis} recommendations={item.recommendations} /></article>}</>}</>;
 }
 
 function App() {
@@ -384,22 +354,21 @@ function App() {
         </div>
         <div className="language-setting"><span>{tr('User language')}</span><span className="fixed-language" lang="uk">Українська</span></div>
       </div>;
-  const nav = [{ id: 'journal', label: tr("Journal"), icon: Feather }, { id: 'insights', label: tr("Insights for You"), icon: ChartNoAxesColumnIncreasing }, { id: 'library', label: tr("Reading room"), icon: Library }, { id: 'demo', label: tr("ML examples"), icon: FlaskConical }] as const;
+  const nav = [{ id: 'journal', label: tr("Journal"), icon: Feather }, { id: 'insights', label: tr("Insights for You"), icon: ChartNoAxesColumnIncreasing }, { id: 'library', label: tr("Reading room"), icon: Library }] as const;
   return <div className="app"><header className="app-header"><a className="brand" href={pagePaths.journal}><span className="brand-mark"><Feather size={25} strokeWidth={1.5} /></span>still<span className="brand-dot">.</span></a><button className="menu-toggle secondary" aria-label={tr('Menu')} aria-expanded={menuOpen} aria-controls="main-menu" onClick={() => setMenuOpen(!menuOpen)}>☰ {tr('Menu')}</button><div id="main-menu" className={'main-menu ' + (menuOpen ? 'is-open' : '')} onKeyDown={e => { if (e.key === 'Escape') { setMenuOpen(false); document.querySelector<HTMLButtonElement>('.menu-toggle')?.focus(); } }}>
       {user ? <nav aria-label={tr('Main navigation')}>{nav.map(n => <a key={n.id} href={pagePaths[n.id]} aria-current={page === n.id ? 'page' : undefined}><n.icon size={17} />{n.label}</a>)}</nav> : languageControls}
-    </div><div className="account">{user ? <AccountMenu key={user.id} username={user.username} consent={preferences.training_consent}
-      settingsAvailable={preferencesReady} languageBusy={preferencesBusy} loggingOut={loggingOut} onLogout={logout}>{languageControls}</AccountMenu>
-      : page === 'demo' && <button className="secondary" onClick={() => window.location.assign(pagePaths.journal)}>{tr("Back to sign in")}</button>}</div></header>
-    <main className={'main ' + (!user && page !== 'demo' ? 'auth-main' : '')}>
+    </div><div className="account">{user && <AccountMenu key={user.id} username={user.username} consent={preferences.training_consent}
+      settingsAvailable={preferencesReady} languageBusy={preferencesBusy} loggingOut={loggingOut} onLogout={logout}>{languageControls}</AccountMenu>}</div></header>
+    <main className={'main ' + (!user ? 'auth-main' : '')}>
       {error && <ErrorBox message={error} retry={!ready ? () => setRevision(n => n + 1) : undefined} />}
       {!ready ? !error && <p role="status">{tr("Opening your space…")}</p>
-        : !user && page !== 'demo' ? <Auth registration={status?.registration_open ?? true} onUser={u => { setUser(u); setError(''); }} onDemo={() => window.location.assign(pagePaths.demo)} />
+        : !user ? <Auth registration={status?.registration_open ?? true} onUser={u => { setUser(u); setError(''); }} />
         : <>
-          {user && <div className="workspace-note"><span className="status-dot" />{status?.model_ready ? tr("Text model connected") : tr("Journal ready · Text analysis unavailable")}<span>{tr("YOUR OWN PACE, ALWAYS")}</span></div>}
-          {user && !preferencesReady ? <p role="status">{tr('Loading language settings…')}<button className="text-button" onClick={() => setRevision(n => n + 1)}>{tr('Try again')}</button></p>
-            : page === 'journal' && user ? <Journal onDirty={setDirty} />
-            : page === 'insights' && user ? <Insights readingEntry={readingEntry} target={insightTarget} onOpenEntry={entry => window.location.assign(journalPath(entry.id))} />
-            : page === 'library' && user ? <LibraryPage /> : <DemoPage />}
+          <div className="workspace-note"><span className="status-dot" />{status?.model_ready ? tr("Text model connected") : tr("Journal ready · Text analysis unavailable")}<span>{tr("YOUR OWN PACE, ALWAYS")}</span></div>
+          {!preferencesReady ? <p role="status">{tr('Loading language settings…')}<button className="text-button" onClick={() => setRevision(n => n + 1)}>{tr('Try again')}</button></p>
+            : page === 'journal' ? <Journal onDirty={setDirty} />
+            : page === 'insights' ? <Insights readingEntry={readingEntry} target={insightTarget} onOpenEntry={entry => window.location.assign(journalPath(entry.id))} />
+            : <LibraryPage />}
         </>}
     </main><footer className="app-footer"><span>{tr("Still Journal")}</span><span>{tr("A space for reflection. Not a clinical assessment.")}</span><span>{tr("Take your time.")}</span></footer></div>;
 }

@@ -14,3 +14,8 @@
 - Навчання моделей і графіки - Models/ukrainian-comparison/
 - Модель (ваги, конфігурація та токенізатор) - StorageS3/
 - AWS деплой через Terraform, EC2 і Docker Compose - deploy/aws/
+
+## Результати на тестовій вибірці
+
+- XLM-RoBERTa — macro-F1 0,9464, micro-F1 0,9456.
+- Ukr-RoBERTa — macro-F1 0,9409, micro-F1 0,9408.

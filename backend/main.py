@@ -18,7 +18,6 @@ from .model import EmotionModel
 from .remote_model import RemoteModel
 from .model_storage import DEFAULT_STORAGE
 from .auth import install_auth
-from .demo import examples
 from .literature import install_literature
 from .preferences import install_preferences, get_preferences
 
@@ -114,10 +113,6 @@ def create_app(database_path: Path | None = None, model_path: Path | None = None
         info = model.info()
         return JSONResponse({"model_ready": info["model_ready"], "model_version": info["model_version"]},
                             status_code=200 if info["model_ready"] else 503)
-
-    @app.get("/api/demo")
-    def demo():
-        return examples()
 
     @app.get("/api/resources")
     def resources():
@@ -236,7 +231,6 @@ def create_app(database_path: Path | None = None, model_path: Path | None = None
         @app.get("/", include_in_schema=False)
         @app.get("/insights", include_in_schema=False)
         @app.get("/library", include_in_schema=False)
-        @app.get("/demo", include_in_schema=False)
         def index():
             return FileResponse(dist / "index.html")
 
